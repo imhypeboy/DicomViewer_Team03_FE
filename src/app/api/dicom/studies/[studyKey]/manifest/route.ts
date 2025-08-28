@@ -6,6 +6,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DicomManifest, DicomApiResponse } from '@/types/dicom.types';
 
+// Backend API base URL (optional). If present, this route will proxy to backend.
+const BACKEND_API_BASE = process.env.BACKEND_API_BASE;
+
 // Mock DICOM 데이터 (실제 환경에서는 DICOM 서버나 데이터베이스에서 가져옴)
 const mockDicomData: Record<string, DicomManifest> = {
   'study-001': {
@@ -221,6 +224,33 @@ export async function GET(
         message: 'studyKey가 제공되지 않았거나 유효하지 않습니다.'
       };
       return NextResponse.json(errorResponse, { status: 400 });
+    }
+
+    // If backend base URL is configured, proxy the request
+    if (BACKEND_API_BASE) {
+      const backendUrl = `${BACKEND_API_BASE}/api/dicom/studies/${encodeURIComponent(studyKey)}/manifest`;
+      try {
+        const backendResp = await fetch(backendUrl, {
+          // Explicit no-store to always get fresh data in dev
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+          },
+        });
+
+        const bodyText = await backendResp.text();
+        // Pass-through response (status/content-type)
+        return new NextResponse(bodyText, {
+          status: backendResp.status,
+          headers: {
+            'Content-Type': backendResp.headers.get('content-type') ?? 'application/json',
+            'Cache-Control': 'no-store',
+          },
+        });
+      } catch (proxyError) {
+        console.warn('[Proxy fallback] Backend 요청 실패, Mock 데이터 사용:', proxyError);
+        // Falls through to mock below
+      }
     }
 
     // Mock 데이터에서 해당 Study 조회

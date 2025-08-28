@@ -46,24 +46,25 @@ export async function loadDicomManifest(
     onProgress?.(70);
 
     if (!response.ok) {
-      const errorData: DicomApiResponse<null> = await response.json().catch(() => ({
-        success: false,
-        error: 'NETWORK_ERROR',
-        message: `HTTP ${response.status}: ${response.statusText}`
-      }));
-
-      throw new Error(errorData.message || `HTTP ${response.status}: ${response.statusText}`);
+      const fallbackText = await response.text();
+      throw new Error(`HTTP ${response.status}: ${response.statusText} ${fallbackText}`);
     }
 
-    const result: DicomApiResponse<DicomManifest> = await response.json();
+    const parsed = await response.json();
     onProgress?.(90);
 
-    if (!result.success || !result.data) {
-      throw new Error(result.message || 'DICOM manifest 조회에 실패했습니다.');
+    // 백엔드가 success/data 래퍼 없이 순수 manifest를 반환할 수 있으므로 양쪽 모두 허용
+    if (parsed && typeof parsed === 'object' && 'success' in parsed) {
+      const result = parsed as DicomApiResponse<DicomManifest>;
+      if (!result.success || !result.data) {
+        throw new Error(result.message || 'DICOM manifest 조회에 실패했습니다.');
+      }
+      onProgress?.(100);
+      return result.data;
     }
 
     onProgress?.(100);
-    return result.data;
+    return parsed as DicomManifest;
 
   } catch (error) {
     if (error instanceof Error) {

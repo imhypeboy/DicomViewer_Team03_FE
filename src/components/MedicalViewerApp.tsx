@@ -29,11 +29,10 @@ export default function MedicalViewerApp() {
     case 'search':
       return <SearchPage />;
     
-            case 'viewer':
-          // 선택된 환자에 따라 studyKey 결정 (실제로는 환자 ID와 매핑)
-          const studyKey = selectedPatient?.id === 'PATIENT-001' ? 'study-001' : 
-                          selectedPatient?.id === 'PATIENT-002' ? 'study-002' : 'study-001';
-          return <ViewerPage studyKey={studyKey} />;
+    case 'viewer':
+      // 선택된 환자의 식별자에서 우선순위대로 전달: studyInstanceUID > patientId > id
+      const studyKey = selectedPatient?.studyInstanceUID || selectedPatient?.patientId || selectedPatient?.id;
+      return <ViewerPage studyKey={studyKey || undefined} />;
     
     default:
       return <MainDashboard />;

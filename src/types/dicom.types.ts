@@ -33,6 +33,16 @@ export interface DicomInstance {
   instanceKey: string;
   sopInstanceUID: string;
   instanceNumber: number;
+  // 선택적으로 실제 DICOM 접근 경로를 제공할 수 있다
+  // 1) DICOMweb WADO-URI 전체 URL
+  wadoUri?: string;
+  // 2) 서버 파일 시스템상의 절대 경로 (UNC)
+  filePath?: string;
+  // 3) 미리 조합된 cornerstone imageId
+  imageId?: string;
+  // 4) 백엔드가 제공하는 파일 다운로드/직접 접근 URL (상대/절대)
+  fileUrl?: string;
+  url?: string;
   imagePosition?: number[];
   imageOrientation?: number[];
   pixelSpacing?: number[];
@@ -49,7 +59,8 @@ export interface DicomInstance {
   photometricInterpretation?: string;
   rows?: number;
   columns?: number;
-  imageURL: string;
+  // 데모/PNG 용. 실제 DICOM 사용 시 imageId/wadoUri/filePath 중 하나 사용
+  imageURL?: string;
 }
 
 // DICOM Manifest (Study의 전체 구조)

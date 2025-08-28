@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { DicomSeries } from '@/types/dicom.types';
 import { ArrowLeft, Download, ZoomIn, ZoomOut, RotateCw, Eye } from 'lucide-react';
+import { CornerstoneViewport } from '@/components/viewer/CornerstoneViewport';
 
 interface ViewerPageProps {
   studyKey?: string;
@@ -298,32 +299,84 @@ export function ViewerPage({ studyKey }: ViewerPageProps) {
                     filter: viewerSettings.invert ? 'invert(1)' : 'none'
                   }}
                 >
-                  {/* 실제 DICOM 이미지 */}
-                  <img
-                    src={currentInstance.imageURL}
-                    alt={`DICOM Image ${currentInstance.instanceNumber}`}
-                    className="max-w-none"
-                    style={{
-                      imageRendering: 'pixelated' // DICOM 이미지 특성에 맞는 렌더링
-                    }}
-                    onError={(e) => {
-                      // 이미지 로드 실패 시 fallback
-                      const target = e.target as HTMLImageElement;
-                      target.style.display = 'none';
-                      const fallback = target.nextElementSibling as HTMLElement;
-                      if (fallback) fallback.style.display = 'flex';
-                    }}
-                  />
-                  {/* 이미지 로드 실패 시 fallback */}
-                  <div className="w-64 h-64 bg-gray-700 items-center justify-center text-gray-400 hidden">
-                    <div className="text-center">
-                      <div className="text-6xl mb-2">🏥</div>
-                      <div className="text-sm">이미지 로드 실패</div>
-                      <div className="text-xs mt-1">
-                        Instance {currentInstance.instanceNumber}
+                  {/* Cornerstone 뷰포트: 실제 DICOM 표시 */}
+                  {(() => {
+                    // imageId 생성 우선순위: instance.imageId > wadoUri > filePath > demo
+                    let imageId: string | null = null;
+                    if (currentInstance.imageId) {
+                      imageId = currentInstance.imageId; // 사전 조합된 imageId
+                    } else if (
+                      // 백엔드 명칭 변동 대응: wadoUri | wadoURL | wadorsUri | wadouri
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      (currentInstance as any).wadoUri ||
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      (currentInstance as any).wadoURL ||
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      (currentInstance as any).wadorsUri ||
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      (currentInstance as any).wadouri
+                    ) {
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      const rawUrl: string = (currentInstance as any).wadoUri || (currentInstance as any).wadoURL || (currentInstance as any).wadorsUri || (currentInstance as any).wadouri;
+                      const scheme = rawUrl.includes('/frames/') ? 'wadors' : 'wadouri';
+                      imageId = `${scheme}:${rawUrl}`;
+                    } else if (currentInstance.filePath) {
+                      const encoded = encodeURIComponent(currentInstance.filePath);
+                      imageId = `wadouri:/api/dicom/files?path=${encoded}`;
+                    } else if ((currentInstance as any).fileUrl || (currentInstance as any).url) {
+                      // 백엔드가 fileUrl(상대경로) 혹은 url(절대/상대)을 제공하는 경우
+                      // wadouri는 CORS를 피하기 위해 프런트 프록시(/api/dicom/file-proxy)로 우선 우회
+                      const raw: string = (currentInstance as any).fileUrl || (currentInstance as any).url;
+                      const encoded = encodeURIComponent(raw);
+                      const proxyUrl = `/api/dicom/file-proxy?path=${encoded}`;
+                      imageId = `wadouri:${proxyUrl}`;
+                    } else {
+                      // 환경변수로 제공된 DICOMweb 베이스가 있으면 UID로 wado-rs 경로 생성
+                      // 1) 프론트 프록시 우선 (/api/dicomweb)
+                      // 2) 환경변수 직접 호출 (NEXT_PUBLIC_DICOMWEB_BASE)
+                      const proxyBase = '/api/dicomweb';
+                      const base = process.env.NEXT_PUBLIC_DICOMWEB_BASE;
+                      const path = process.env.NEXT_PUBLIC_DICOMWEB_PATH ?? '/dicomweb';
+                      const studyUID = manifest.study.studyInstanceUID;
+                      const seriesUID = selectedSeries?.seriesInstanceUID;
+                      const sopUID = currentInstance.sopInstanceUID;
+                      if (studyUID && seriesUID && sopUID) {
+                        // 프록시 경로 먼저 사용
+                        const proxyUrl = `${proxyBase}/studies/${encodeURIComponent(studyUID)}/series/${encodeURIComponent(seriesUID)}/instances/${encodeURIComponent(sopUID)}/frames/1`;
+                        imageId = `wadors:${proxyUrl}`;
+                        // 환경변수가 존재하면 직접 경로도 시도할 수 있게 선택적으로 교체 (주석 해제 시 사용)
+                        if (base) {
+                          const directUrl = `${base}${path}/studies/${encodeURIComponent(studyUID)}/series/${encodeURIComponent(seriesUID)}/instances/${encodeURIComponent(sopUID)}/frames/1`;
+                          // imageId = `wadors:${directUrl}`;
+                        }
+                      } else {
+                        // 디버깅 로그: 왜 경로를 만들지 못했는지 표시
+                        // eslint-disable-next-line no-console
+                        console.warn('[DICOM] 경로 생성 실패', {
+                          base,
+                          path,
+                          studyUID,
+                          seriesUID,
+                          sopUID,
+                        });
+                      }
+                    }
+
+                    if (imageId) {
+                      return <CornerstoneViewport imageIds={[imageId]} />;
+                    }
+
+                    // 폴백: 데모 이미지
+                    return (
+                      <div className="w-64 h-64 bg-gray-700 flex items-center justify-center text-gray-400">
+                        <div className="text-center">
+                          <div className="text-6xl mb-2">🏥</div>
+                          <div className="text-sm">DICOM 경로가 없습니다</div>
+                          <div className="text-xs mt-1">Instance {currentInstance.instanceNumber}</div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </div>
                 
                 {/* 이미지 정보 오버레이 */}
