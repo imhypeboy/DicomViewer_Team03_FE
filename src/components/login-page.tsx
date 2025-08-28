@@ -9,39 +9,35 @@ import {
     Shield,
     AlertCircle
 } from "lucide-react"
+import { useAuth, useApp } from "@/contexts/AppContext"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
-interface LoginPageProps {
-    onLoginSuccess: () => void
-    onShowSignup: () => void
-}
-
-export default function LoginPage({ onLoginSuccess, onShowSignup }: LoginPageProps) {
+export default function LoginPage() {
     const [username, setUsername] = useState("")
     const [password, setPassword] = useState("")
     const [showPassword, setShowPassword] = useState(false)
-    const [isLoading, setIsLoading] = useState(false)
+    const { login } = useAuth()
+    const { navigateTo } = useApp()
     const [error, setError] = useState("")
 
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault()
-        setIsLoading(true)
         setError("")
 
         try {
-            // 실제 로그인 로직 (API 호출 등)
-            await new Promise(resolve => setTimeout(resolve, 1000)) // 시뮬레이션
-            
-            // 간단한 검증 (실제로는 서버에서 처리)
-            if (username === "admin" && password === "admin") {
-                onLoginSuccess()
-            } else {
+            const success = await login(username, password)
+            if (!success) {
                 setError("사용자명 또는 비밀번호가 올바르지 않습니다.")
             }
         } catch (error) {
             setError("로그인 중 오류가 발생했습니다.")
-        } finally {
-            setIsLoading(false)
         }
+    }
+
+    const handleShowSignup = () => {
+        navigateTo('signup')
     }
 
     return (
