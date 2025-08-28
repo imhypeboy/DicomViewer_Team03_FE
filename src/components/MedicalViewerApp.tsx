@@ -5,15 +5,16 @@
 'use client';
 
 import React from 'react';
-import { useNavigation } from '@/contexts/AppContext';
+import { useNavigation, useApp } from '@/contexts/AppContext';
 import ModernLoginPage from './auth/ModernLoginPage';
 import SignupPage from './signup-page';
 import { MainDashboard } from './pages/MainDashboard';
 import { SearchPage } from './pages/SearchPage';
-// import { ViewerPage } from './pages/ViewerPage';
+import { ViewerPage } from './pages/ViewerPage';
 
 export default function MedicalViewerApp() {
   const { viewMode } = useNavigation();
+  const { selectedPatient } = useApp();
 
   switch (viewMode) {
     case 'login':
@@ -28,13 +29,11 @@ export default function MedicalViewerApp() {
     case 'search':
       return <SearchPage />;
     
-    case 'viewer':
-      return <div className="h-screen bg-gray-800 flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-300 mb-4">DICOM 뷰어</h2>
-          <p className="text-gray-500">뷰어 페이지가 곧 구현될 예정입니다.</p>
-        </div>
-      </div>;
+            case 'viewer':
+          // 선택된 환자에 따라 studyKey 결정 (실제로는 환자 ID와 매핑)
+          const studyKey = selectedPatient?.id === 'PATIENT-001' ? 'study-001' : 
+                          selectedPatient?.id === 'PATIENT-002' ? 'study-002' : 'study-001';
+          return <ViewerPage studyKey={studyKey} />;
     
     default:
       return <MainDashboard />;
